@@ -41,6 +41,7 @@ export function videoDurationOptionsForModel(modelName: string) {
 }
 
 export function supportsVideoFrameReferences(modelName: string, protocol = "") {
+    if (protocol === "zako") return false;
     if (protocol === "autodl") return modelName === "minimax_h3_b99_002" || modelName === "minimax_h3_lightx2v";
     const model = modelKey(modelName);
     return (
@@ -114,4 +115,10 @@ export function supportsVideoAudioGeneration(modelName: string) {
         model.includes("vidu-q3-pro") ||
         model.includes("viduq3-turbo")
     );
+}
+
+export function videoAudioLinks(text = "") {
+    return text.split(/\r?\n/).map((url) => url.trim()).filter(Boolean).map((url, index) => ({
+        id: `audio-link-${index}`, name: `参考音频 ${index + 1}`, type: "audio/mpeg", url,
+    }));
 }

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { directAIProviderForProtocol, isWorkflowProtocol, miniMaxImageModels, type DirectAIProvider, type ModelChannelProtocol } from "@/lib/model-channel";
+import { zakoBaseUrl, directAIProviderForProtocol, isWorkflowProtocol, miniMaxImageModels, type DirectAIProvider, type ModelChannelProtocol } from "@/lib/model-channel";
 import type { WorkflowRef, WorkflowSummary } from "@/lib/workflow-channel";
 import { apiGet } from "@/services/api/request";
 import type { AdminPublicSettings } from "@/services/api/admin";
@@ -18,6 +18,7 @@ export type LocalModelChannel = {
     apiKey: string;
     models: string[];
     modelCapabilities?: ModelCapabilities;
+    imageTaskEmail?: string;
     uploadApiKey?: string;
     bridgeId?: string;
     comfyUrl?: string;
@@ -117,11 +118,11 @@ export type ModelCapabilities = Partial<Record<string, ModelCapability>>;
 
 export const defaultConfig: AiConfig = {
     channelMode: "local",
-    baseUrl: "https://api.openai.com",
+    baseUrl: zakoBaseUrl,
     apiKey: "",
     model: "gpt-image-2",
     imageModel: "gpt-image-2",
-    videoModel: "grok-imagine-video",
+    videoModel: "",
     textModel: "gpt-5.5",
     audioModel: "gpt-4o-mini-tts",
     audioVoice: "alloy",
@@ -547,10 +548,11 @@ export function normalizeLocalChannels(config: Partial<AiConfig>): LocalModelCha
     const channels = Array.isArray(config.localChannels) ? config.localChannels : [];
     const normalized: LocalModelChannel[] = channels.map((channel, index) => ({
         id: channel.id || `local-${index + 1}`,
-        protocol: channel.protocol || "openai",
+        protocol: channel.protocol || "zako",
         name: typeof channel.name === "string" ? channel.name : `本地渠道 ${index + 1}`,
         baseUrl: channel.baseUrl || "",
         apiKey: channel.apiKey || "",
+        imageTaskEmail: channel.imageTaskEmail?.trim() || "",
         models: Array.isArray(channel.models) ? channel.models.filter(Boolean) : [],
         modelCapabilities: channel.modelCapabilities || {},
         ...(isWorkflowProtocol(channel.protocol || "") ? {
@@ -562,7 +564,7 @@ export function normalizeLocalChannels(config: Partial<AiConfig>): LocalModelCha
         } : {}),
     }));
     if (!normalized.length) {
-        normalized.push({ id: "local-default", protocol: "openai", name: "本地直连", baseUrl: config.baseUrl || defaultConfig.baseUrl, apiKey: config.apiKey || "", models: Array.isArray(config.models) ? config.models.filter(Boolean) : [] });
+        normalized.push({ id: "local-default", protocol: "zako", name: "杂鱼 API", baseUrl: config.baseUrl || defaultConfig.baseUrl, apiKey: config.apiKey || "", models: Array.isArray(config.models) ? config.models.filter(Boolean) : [] });
     }
     return normalized;
 }
@@ -608,7 +610,7 @@ export function channelProtocolForConfig(config: AiConfig): LocalModelChannel["p
     const channel = config.channelMode === "remote"
         ? config.publicChannels.find((item) => item.id === channelIdForActiveModel(config)) || config.publicChannels.find((item) => !isWorkflowProtocol(item.protocol || ""))
         : localChannelForActiveModel(config);
-    return channel?.protocol || "openai";
+    return channel?.protocol || "zako";
 }
 
 export type { DirectAIProvider } from "@/lib/model-channel";

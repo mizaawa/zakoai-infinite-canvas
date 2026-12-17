@@ -204,6 +204,7 @@ export type AdminModelChannel = {
     timeout: number;
     enabled: boolean;
     remark: string;
+    imageTaskEmail?: string;
     uploadApiKey?: string;
     bridgeId?: string;
     comfyUrl?: string;

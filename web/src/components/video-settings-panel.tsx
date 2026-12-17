@@ -1,7 +1,7 @@
 "use client";
 
 import { type CSSProperties, type ReactNode } from "react";
-import { Input, Slider, Switch } from "antd";
+import { Input, Slider, Switch, InputNumber } from "antd";
 
 import { ImageSettingsTheme } from "@/components/image-settings-panel";
 import { useAutoDLWorkflow } from "@/hooks/use-autodl-workflow";
@@ -52,6 +52,30 @@ export function VideoSettingsPanel({ config, modelName, onConfigChange, theme, s
     const autodl = isAutoDLConfig(config, model);
     const { data: workflow } = useAutoDLWorkflow(config, model);
     const translationFields = useTranslationModelFields(config, model, "video");
+    if (!config.videoWorkflowRef && channelProtocolForConfig({ ...config, model }) === "zako") {
+        return (
+            <div className={className}>
+                {showTitle && <div className="font-semibold">视频设置</div>}
+                <SettingGroup title="分辨率" color={theme.node.muted}>
+                    <div className="grid grid-cols-3 gap-2">
+                        {videoResolutionOptions.map(({ value, label }) => (
+                            <OptionPill key={value} selected={value === normalizeVideoResolutionValue(config.vquality)} theme={theme} onClick={() => onConfigChange("vquality", value)}>{label}</OptionPill>
+                        ))}
+                    </div>
+                </SettingGroup>
+                <SettingGroup title="画面比例" color={theme.node.muted}>
+                    <div className="grid grid-cols-3 gap-2">
+                        {[["1280x720", "16:9"], ["720x1280", "9:16"], ["1024x1024", "1:1"]].map(([value, label]) => (
+                            <OptionPill key={value} selected={config.size === value || config.size === label} theme={theme} onClick={() => onConfigChange("size", value)}>{label}</OptionPill>
+                        ))}
+                    </div>
+                </SettingGroup>
+                {!visualOnly && <SettingGroup title="时长（秒）" color={theme.node.muted}>
+                    <InputNumber min={1} precision={0} className="!w-full" value={Number(config.videoSeconds) || 6} onChange={(value) => onConfigChange("videoSeconds", String(value || 6))} />
+                </SettingGroup>}
+            </div>
+        );
+    }
     if (isAPIMartKlingV26Config(config, modelName || config.model || config.videoModel) || isAPIMartKlingV3Config(config, modelName || config.model || config.videoModel) || isKIEKlingV3Config(config, modelName || config.model || config.videoModel)) {
         return <KlingV26VideoSettingsPanel config={config} modelName={modelName} onConfigChange={onConfigChange} theme={theme} showTitle={showTitle} className={className} hideNegativePrompt={hideNegativePrompt} visualOnly={visualOnly} />;
     }

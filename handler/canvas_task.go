@@ -63,6 +63,10 @@ func CreateCanvasImageTask(w http.ResponseWriter, r *http.Request) {
 		Fail(w, err.Error())
 		return
 	}
+	if endpoint != "/images/generations" && endpoint != "/images/edits" {
+		Fail(w, "图片任务仅支持文生图和图生图")
+		return
+	}
 	modelName := readAIModelFromBody(body, contentType)
 	if strings.TrimSpace(modelName) == "" {
 		Fail(w, "缺少模型名称")
@@ -287,7 +291,7 @@ func runCanvasImageTask(task model.CanvasImageTask, user model.AuthUser, body []
 		return
 	}
 	translationInput, _ := service.ReadParameterTranslationInput(body)
-	collectAll := translationInput != nil || allAIProtocolImageResults(task.Model)
+	collectAll := task.Endpoint == "/images/generations" || task.Endpoint == "/images/edits" || translationInput != nil || allAIProtocolImageResults(task.Model)
 	imageURLs, mimeType, bytes, err := imageURLsFromAIResponse(payload, responseContentType, collectAll, task.Endpoint == "/chat/completions")
 	if err != nil {
 		saveFailedCanvasImageTask(task, err.Error(), responseDetail)

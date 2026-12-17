@@ -53,6 +53,7 @@ type userLocalModelChannelInput struct {
 	Name     string   `json:"name"`
 	BaseURL  string   `json:"baseUrl"`
 	APIKey   string   `json:"apiKey"`
+	ImageTaskEmail string `json:"imageTaskEmail"`
 	Models   []string `json:"models"`
 }
 
@@ -95,7 +96,7 @@ func SelectUserLocalModelChannelForModel(userID string, modelName string, channe
 		}
 		protocol := strings.ToLower(strings.TrimSpace(channel.Protocol))
 		if protocol == "" {
-			protocol = "openai"
+			protocol = ModelChannelProtocolZako
 		}
 		parameterTranslation := ""
 		for _, translation := range modelConfig.ChannelTranslations {
@@ -110,6 +111,7 @@ func SelectUserLocalModelChannelForModel(userID string, modelName string, channe
 			Name:                 firstVideoTaskValue(strings.TrimSpace(channel.Name), "本地直连"),
 			BaseURL:              baseURL,
 			APIKey:               apiKey,
+			ImageTaskEmail:       strings.TrimSpace(channel.ImageTaskEmail),
 			Models:               models,
 			Weight:               1,
 			Timeout:              600,

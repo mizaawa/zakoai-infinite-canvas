@@ -58,7 +58,7 @@ const emptySettings: AdminSettings = {
     },
     private: { channels: [], promptSync: { enabled: true, cron: "0 0 * * *" }, aiLog: { localDirectReportEnabled: false, cleanup: { enabled: false, retentionDays: 14, cron: "0 3 * * *" } }, auth: { linuxDo: { clientId: "", clientSecret: "" } }, storage: { mode: "local_indexeddb", allowUserProvider: false, allowUserGlobalProvider: true, autoSyncAllAssets: false, providers: [], roundRobinCursor: 0, capacityCheck: { enabled: false, cron: "0 */6 * * *" }, capacityLimitBytes: 9 * 1024 * 1024 * 1024 } },
 };
-const emptyChannel: AdminModelChannel = { id: "", protocol: "openai", name: "", baseUrl: modelChannelDefaultBaseUrls.openai, apiKey: "", models: [], weight: 1, timeout: 600, enabled: true, remark: "" };
+const emptyChannel: AdminModelChannel = { id: "", protocol: "zako", name: "", baseUrl: modelChannelDefaultBaseUrls.zako, apiKey: "", models: [], weight: 1, timeout: 600, enabled: true, remark: "" };
 const emptyS3StorageProvider: AdminStorageProvider = { id: "", name: "", type: "s3", endpoint: "", region: "auto", bucket: "", bucketInHost: false, accessKeyId: "", secretAccessKey: "", publicBaseUrl: "", pathPrefix: "canvas", username: "", password: "", weight: 1, enabled: true, ownerUserId: "", capacityBytes: 0, capacityCheckedAt: "", capacityExceeded: false };
 const emptyWebDAVStorageProvider: AdminStorageProvider = { ...emptyS3StorageProvider, name: "", type: "webdav", region: "", allowPrivateNetwork: false };
 
@@ -140,7 +140,7 @@ export default function AdminSettingsPage() {
         const nextProtocol = patch.protocol ?? activeChannel.protocol;
         const nextBaseUrl = patch.baseUrl ?? activeChannel.baseUrl;
         const endpointChanged = nextProtocol !== activeChannel.protocol || normalizeBaseUrl(nextBaseUrl) !== normalizeBaseUrl(activeChannel.baseUrl);
-        const nextChannel = endpointChanged ? { ...activeChannel, ...patch, apiKey: "", uploadApiKey: "" } : { ...activeChannel, ...patch };
+        const nextChannel = endpointChanged ? { ...activeChannel, ...patch, apiKey: "", imageTaskEmail: "", uploadApiKey: "" } : { ...activeChannel, ...patch };
         updateChannels(channels.map((item, index) => (index === activeChannelIndex ? nextChannel : item)));
     };
 
@@ -590,6 +590,11 @@ export default function AdminSettingsPage() {
                                                         </Popconfirm>
                                                     </div>
                                                 </Form.Item>
+                                                {activeChannel.protocol === "zako" && (
+                                                    <Form.Item label="异步生图邮箱" extra="留空使用同步生图。仅在已开通异步功能时填写该 API Key 所属账号的邮箱。">
+                                                        <Input type="email" autoComplete="off" placeholder="选填" value={activeChannel.imageTaskEmail || ""} onChange={(event) => patchActiveChannel({ imageTaskEmail: event.target.value })} />
+                                                    </Form.Item>
+                                                )}
                                                 <div className="grid gap-3 md:grid-cols-[110px_130px_76px_minmax(0,1fr)]">
                                                     <Form.Item label="权重" style={{ marginBottom: 0 }}>
                                                         <InputNumber min={1} step={1} className="!w-full" value={activeChannel.weight} onChange={(value) => patchActiveChannel({ weight: Math.max(1, Number(value) || 1) })} />
@@ -1326,10 +1331,11 @@ function newAdminStorageProvider(type: AdminStorageProvider["type"], providers: 
 function normalizeChannel(item: Partial<AdminModelChannel> = {}): AdminModelChannel {
     return {
         id: item.id || "",
-        protocol: item.protocol || "openai",
+        protocol: item.protocol || "zako",
         name: item.name || "",
         baseUrl: item.baseUrl || "",
         apiKey: item.apiKey || "",
+        imageTaskEmail: item.imageTaskEmail || "",
         models: item.models || [],
         modelCapabilities: item.modelCapabilities || {},
         parameterTranslation: item.parameterTranslation || "",

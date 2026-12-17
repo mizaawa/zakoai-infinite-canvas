@@ -10,8 +10,8 @@ description: 用最少步骤把无限画布跑起来
 ## Docker 启动
 
 ```bash
-git clone git@github.com:tigerowo/infinite-canvas.git
-cd infinite-canvas
+git clone git@github.com:mizaawa/zakoai-infinite-canvas.git
+cd zakoai-infinite-canvas
 cp .env.example .env
 docker compose up -d
 ```

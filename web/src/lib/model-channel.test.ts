@@ -2,43 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { directAIProviderForProtocol, modelChannelApiKeyUrls, modelChannelDefaultBaseUrls, modelChannelProtocolOptions } from "./model-channel";
 
-test("built-in protocol options retain both settings panels' labels and order", () => {
+test("image and video generation use only Zako, separate from workflows", () => {
     assert.deepEqual(modelChannelProtocolOptions, [
-        { label: "OpenAI", value: "openai" },
-        { label: "Gemini", value: "gemini" },
-        { label: "Grok2API", value: "grok2api" },
-        { label: "MiniMax & METASO", value: "minimax" },
-        { label: "APIMart", value: "apimart" },
-        { label: "TokenDance", value: "tokendance" },
+        { label: "杂鱼 API", value: "zako" },
         { label: "RunningHub", value: "runninghub" },
         { label: "ComfyUI", value: "comfyui" },
-        { label: "AutoDL", value: "autodl" },
-        { label: "火山方舟", value: "ark" },
-        { label: "KIE", value: "kie" },
-        { label: "MiMo", value: "mimo" },
     ]);
-});
-
-test("built-in protocols retain all existing default URLs and API Key links", () => {
-    assert.deepEqual(modelChannelDefaultBaseUrls, {
-        openai: "https://api.openai.com",
-        gemini: "https://generativelanguage.googleapis.com",
-        grok2api: "",
-        minimax: "https://metaso.cn/api/minimax",
-        apimart: "https://api.apimart.ai",
-        runninghub: "https://www.runninghub.cn",
-        comfyui: "",
-        autodl: "https://autodl.art",
-        ark: "https://ark.cn-beijing.volces.com/api/v3",
-        kie: "https://api.kie.ai/api",
-        mimo: "https://api.xiaomimimo.com",
-        tokendance: "https://tokendance.space/gateway",
-    });
-    assert.deepEqual(modelChannelApiKeyUrls, {
-        minimax: "https://metaso.cn/minimax-h3/?s=tt",
-        apimart: "https://apimart.ai/register?aff=fWMrEv",
-        mimo: "https://platform.xiaomimimo.com/?ref=JFZQR2",
-    });
+    assert.equal(modelChannelDefaultBaseUrls.zako, "https://st.zakoapi.ai");
+    assert.equal(modelChannelApiKeyUrls.zako, modelChannelDefaultBaseUrls.zako);
+    assert.equal(directAIProviderForProtocol("zako"), null);
 });
 
 test("public parameter translation eligibility keeps exact protocol matching", () => {

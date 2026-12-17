@@ -85,6 +85,7 @@ export type CanvasNodeMetadata = {
     ucloudTtsSpeed?: string;
     mimoVoiceCloneAudioNodeId?: string;
     referenceAudioNodeId?: string;
+    videoAudioUrls?: string;
     references?: string[];
     naturalWidth?: number;
     naturalHeight?: number;

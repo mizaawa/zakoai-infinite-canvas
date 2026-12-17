@@ -106,6 +106,11 @@ function VideoSettingsPortal({ buttonRect, panelRef, placement, theme, config, o
         <div ref={panelRef} className="canvas-image-settings-popover" style={style} onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
             <div className="space-y-4">
                 <div className="text-lg font-semibold">视频设置</div>
+                {!visualOnly && onMetadataChange && !config.videoWorkflowRef && channelProtocolForConfig({ ...config, model }) === "zako" && (
+                    <CanvasSettingGroup title="参考音频 · 必填" color={theme.node.muted}>
+                        <Input.TextArea value={metadata?.videoAudioUrls || ""} autoSize={{ minRows: 2, maxRows: 4 }} placeholder="每行一个公网音频直链，或连接已有公网音频节点" onChange={(event) => onMetadataChange({ videoAudioUrls: event.target.value })} />
+                    </CanvasSettingGroup>
+                )}
                 {!visualOnly && isKlingMotionControl ? <CharacterOrientationSetting value={config.videoCharacterOrientation} theme={theme} onChange={(value) => onConfigChange("videoCharacterOrientation", value)} /> : null}
                 {!visualOnly && isKlingV3 ? <KlingV3AdvancedSettings config={config} metadata={metadata} resourceOptions={resourceOptions} theme={theme} isKIEKlingV3={isKIEKlingV3} kieKlingOmni={kieKlingOmni} onConfigChange={onConfigChange} onMetadataChange={onMetadataChange} /> : null}
                 {!visualOnly && frameReferencesEnabled ? (

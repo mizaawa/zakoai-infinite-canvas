@@ -112,7 +112,7 @@ var builtinAIProtocols = []aiProtocolAdapter{
 	},
 	{
 		id:           service.ModelChannelProtocolGemini,
-		videoContent: serveGeminiVideoTaskContent,
+		videoContent: serveStoredVideoTaskContent,
 		path: func(channel model.ModelChannel, modelName string, path string) (string, bool) {
 			if !service.IsGeminiChannel(channel) {
 				return path, false
@@ -420,6 +420,9 @@ var builtinAIProtocols = []aiProtocolAdapter{
 }
 
 func prepareAIProtocolRequest(input aiProtocolRequest) (aiProtocolRequest, string, error) {
+	if input.channel.Protocol == service.ModelChannelProtocolZako {
+		return input, "", nil
+	}
 	for _, adapter := range builtinAIProtocols {
 		if adapter.prepare == nil {
 			continue

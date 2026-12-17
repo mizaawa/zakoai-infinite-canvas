@@ -84,6 +84,9 @@ func AdminTestChannelModel(index *int, channel model.ModelChannel, modelName str
 	if err != nil {
 		return "", err
 	}
+	if resolved.Protocol == ModelChannelProtocolZako {
+		return testAdminChannelModel(resolved, modelName)
+	}
 	translation, err := NewParameterTranslation(resolved, modelName, map[string]any{"prompt": "test", "count": 1})
 	if err != nil {
 		return "", err
@@ -269,7 +272,7 @@ func normalizePrivateSetting(setting model.PrivateSetting) model.PrivateSetting 
 	setting.Storage = normalizePrivateStorageSetting(setting.Storage)
 	for i := range setting.Channels {
 		if setting.Channels[i].Protocol == "" {
-			setting.Channels[i].Protocol = "openai"
+			setting.Channels[i].Protocol = ModelChannelProtocolZako
 		}
 		if setting.Channels[i].ID == "" {
 			setting.Channels[i].ID = stableModelChannelID(setting.Channels[i])
@@ -516,8 +519,9 @@ func isTextModelName(modelName string) bool {
 }
 
 func normalizeModelChannel(channel model.ModelChannel) model.ModelChannel {
+	channel.ImageTaskEmail = strings.TrimSpace(channel.ImageTaskEmail)
 	if channel.Protocol == "" {
-		channel.Protocol = "openai"
+		channel.Protocol = ModelChannelProtocolZako
 	}
 	if channel.ID == "" {
 		channel.ID = stableModelChannelID(channel)
@@ -741,6 +745,18 @@ func kieMarketModels() []string {
 func testAdminChannelModel(channel model.ModelChannel, modelName string) (string, error) {
 	if strings.TrimSpace(modelName) == "" {
 		return "", errors.New("缺少模型名称")
+	}
+	if channel.Protocol == ModelChannelProtocolZako {
+		models, err := fetchOpenAIAdminChannelModels(channel)
+		if err != nil {
+			return "", err
+		}
+		for _, id := range models {
+			if id == modelName {
+				return "已连接，模型在目录中（未发起生成）", nil
+			}
+		}
+		return "", errors.New("当前密钥的模型目录中未找到此模型")
 	}
 	adapter, _ := matchModelProtocol(modelGenerationTestRules, channel, modelName)
 	return adapter.testModel(channel, modelName)

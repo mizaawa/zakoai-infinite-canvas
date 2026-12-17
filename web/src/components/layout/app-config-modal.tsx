@@ -323,7 +323,7 @@ export function AppConfigModal() {
 
     const addLocalChannel = () => {
         const id = "local-" + Date.now();
-        updateLocalChannels([...normalizeLocalChannels(config), { id, protocol: "openai", name: "新渠道", baseUrl: modelChannelDefaultBaseUrls.openai, apiKey: "", models: [] }]);
+        updateLocalChannels([...normalizeLocalChannels(config), { id, protocol: "zako", name: "杂鱼 API", baseUrl: modelChannelDefaultBaseUrls.zako, apiKey: "", models: [] }]);
         setActiveChannelId(id);
     };
 
@@ -618,6 +618,11 @@ export function AppConfigModal() {
                                                         <Button danger icon={<Trash2 className="size-3.5" />} disabled={localChannels.length === 1} onClick={() => removeLocalChannel(activeChannel.id)} />
                                                     </div>
                                                 </Form.Item>
+                                                {activeChannel.protocol === "zako" && (
+                                                    <Form.Item label="异步生图邮箱" extra="留空使用同步生图。仅在已开通异步功能时填写该 API Key 所属账号的邮箱。">
+                                                        <Input type="email" autoComplete="off" placeholder="选填" value={activeChannel.imageTaskEmail || ""} onChange={(event) => patchLocalChannel(activeChannel.id, { imageTaskEmail: event.target.value })} />
+                                                    </Form.Item>
+                                                )}
                                                 <div className="flex flex-wrap items-center gap-1.5 border-t border-stone-200/80 pt-3 text-xs text-stone-500 dark:border-stone-800 dark:text-stone-400">
                                                     <span>已保存 {activeChannel.models.length} 个模型</span>
                                                     {activeChannel.models.length ? (
@@ -790,10 +795,7 @@ export function AppConfigModal() {
                                         </Form.Item>
                                     </div>
                                     <div className="grid gap-3 md:grid-cols-2">
-                                        <FeatureSwitch title="流式传输" description="开启后请求中追加 stream，支持读取中间图片并避免长时间无数据。" checked={Boolean(config.streamImages)} onChange={(checked) => updateConfig("streamImages", checked ? "1" : "")} />
-                                        <FeatureSwitch title="返回 Base64 图片" description="开启后 Image API 请求会追加 response_format: b64_json。" checked={Boolean(config.responseFormatB64Json)} onChange={(checked) => updateConfig("responseFormatB64Json", checked ? "1" : "")} />
                                         <FeatureSwitch title="Codex CLI 兼容模式" description="开启后减少不兼容参数，并追加防提示词改写前缀。" checked={Boolean(config.codexCli)} onChange={(checked) => updateConfig("codexCli", checked ? "1" : "")} />
-                                        <FeatureSwitch title="视频音频生成" description="视频默认生成同步音频。" checked={config.videoGenerateAudio === "true"} onChange={(checked) => updateConfig("videoGenerateAudio", String(checked))} />
                                     </div>
                                 </div>
                             ) : null}

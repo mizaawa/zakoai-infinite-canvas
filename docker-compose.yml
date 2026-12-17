@@ -1,6 +1,6 @@
 services:
   app:
-    image: ghcr.io/tigerowo/infinite-canvas:latest
+    image: ghcr.io/mizaawa/zakoai-infinite-canvas:v0.8.7
     build:
       context: .
       dockerfile: Dockerfile

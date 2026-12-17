@@ -173,7 +173,12 @@ func proxyAIRequest(w http.ResponseWriter, r *http.Request, path string) {
 		}
 		credits *= float64(readAIRequestCount(body, contentType, false))
 	}
-	if serveParameterTranslation(w, r, body, path, channel, user, credits, startedAt) {
+	image := path == "/images/generations" || path == "/images/edits"
+	if image && channel.Protocol != service.ModelChannelProtocolZako {
+		Fail(w, "请使用杂鱼 API 图片渠道")
+		return
+	}
+	if !image && serveParameterTranslation(w, r, body, path, channel, user, credits, startedAt) {
 		return
 	}
 	upstreamPath := resolveAIProxyPath(channel, modelName, path)
@@ -198,6 +203,10 @@ func proxyAIRequest(w http.ResponseWriter, r *http.Request, path string) {
 		return
 	}
 	body, contentType, upstreamPath = prepared.body, prepared.contentType, prepared.path
+	asyncImage := image && channel.ImageTaskEmail != ""
+	if asyncImage {
+		upstreamPath += "/async"
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, service.BuildModelChannelURL(channel, upstreamPath), bytes.NewReader(body))
 	if err != nil {
 		log.Printf("AI proxy build request failed: url=%s err=%v", service.BuildModelChannelURL(channel, upstreamPath), err)
@@ -208,12 +217,8 @@ func proxyAIRequest(w http.ResponseWriter, r *http.Request, path string) {
 	if contentType != "" {
 		request.Header.Set("Content-Type", contentType)
 	}
-	if service.IsUCloudChannel(channel) && (path == "/images/generations" || path == "/images/edits") {
-		if err := service.PrepareUCloudImageRequest(request, channel); err != nil {
-			log.Printf("AI proxy prepare UCloud image failed: model=%s err=%v", modelName, err)
-			Fail(w, err.Error())
-			return
-		}
+	if asyncImage {
+		request.Header.Set(service.ZakoEmailHeader, channel.ImageTaskEmail)
 	}
 	if service.IsUCloudChannel(channel) && path == "/audio/speech" {
 		if err := service.PrepareUCloudAudioRequest(request, channel); err != nil {
@@ -295,7 +300,22 @@ func copyAIResponse(w http.ResponseWriter, request *http.Request, channel model.
 		return
 	}
 
-	if copyAIProtocolResponse(w, response, request, channel, logContext, onFailure) {
+	if request.Header.Get(service.ZakoEmailHeader) != "" {
+		result, err := service.AwaitZakoImage(request.Context(), channel, response)
+		if err != nil {
+			if onFailure != nil {
+				onFailure()
+			}
+			saveAIProxyLog(logContext, response.StatusCode, "", err.Error())
+			Fail(w, err.Error())
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(result)
+		saveAIProxyLog(logContext, http.StatusOK, string(result), "")
+		return
+	}
+	if channel.Protocol != service.ModelChannelProtocolZako && copyAIProtocolResponse(w, response, request, channel, logContext, onFailure) {
 		return
 	}
 
@@ -611,6 +631,9 @@ func readAIRequestResolution(body []byte, contentType string) string {
 }
 
 func resolveAIProxyURL(channel model.ModelChannel, modelName string, path string) string {
+	if channel.Protocol == service.ModelChannelProtocolZako {
+		return service.BuildModelChannelURL(channel, path)
+	}
 	for _, adapter := range builtinAIProtocols {
 		if adapter.url != nil {
 			if resolved, ok := adapter.url(channel, modelName, path); ok {
@@ -633,6 +656,9 @@ func agnesVideoQueryID(modelName string, path string) (string, bool) {
 }
 
 func resolveAIProxyPath(channel model.ModelChannel, modelName string, path string) string {
+	if channel.Protocol == service.ModelChannelProtocolZako {
+		return path
+	}
 	for _, adapter := range builtinAIProtocols {
 		if adapter.path != nil {
 			if resolved, ok := adapter.path(channel, modelName, path); ok {

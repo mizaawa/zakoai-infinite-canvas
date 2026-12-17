@@ -26,6 +26,7 @@ type ModelChannel struct {
 	Timeout      int             `json:"timeout"`
 	Enabled      bool            `json:"enabled"`
 	Remark       string          `json:"remark"`
+	ImageTaskEmail string        `json:"imageTaskEmail,omitempty"`
 	UploadAPIKey string          `json:"uploadApiKey,omitempty"`
 	BridgeID     string          `json:"bridgeId,omitempty"`
 	ComfyURL     string          `json:"comfyUrl,omitempty"`

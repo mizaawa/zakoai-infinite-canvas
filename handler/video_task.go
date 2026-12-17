@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -98,28 +99,17 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		credits *= float64(readAIRequestCount(body, contentType, true))
 	}
-	if serveParameterTranslationVideo(w, r, body, channel, user, credits, startedAt) {
+	if channel.Protocol != service.ModelChannelProtocolZako {
+		Fail(w, "请使用杂鱼 API 视频渠道")
 		return
 	}
-	upstreamPath := resolveAIProxyPath(channel, modelName, "/videos")
-	if service.IsTokenDanceChannel(channel) {
-		prepared, _, prepareErr := prepareAIProtocolRequest(aiProtocolRequest{
-			mode: aiProtocolVideoRequest, body: body, contentType: contentType, modelName: modelName,
-			channel: channel, endpoint: "/videos", path: upstreamPath,
-		})
-		body, contentType, upstreamPath, err = prepared.body, prepared.contentType, prepared.path, prepareErr
-	} else {
-		body, contentType, err = normalizeVideoCreateBody(body, contentType, modelName, channel, upstreamPath)
-	}
+	body, err = service.ZakoVideoBody(body)
 	if err != nil {
-		log.Printf("AI video normalize request failed: model=%s err=%v", modelName, err)
-		if service.IsAutoDLChannel(channel) {
-			Fail(w, err.Error())
-			return
-		}
-		Fail(w, "AI 接口请求失败")
+		Fail(w, err.Error())
 		return
 	}
+	contentType = "application/json"
+	upstreamPath := "/videos/audio"
 	request, err := http.NewRequestWithContext(taskContext, http.MethodPost, service.BuildModelChannelURL(channel, upstreamPath), bytes.NewReader(body))
 	if err != nil {
 		log.Printf("AI video build request failed: url=%s err=%v", service.BuildModelChannelURL(channel, upstreamPath), err)
@@ -132,7 +122,7 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	logContext := aiLogContext{
 		StartedAt:       startedAt,
-		Endpoint:        "/videos",
+		Endpoint:        upstreamPath,
 		Method:          http.MethodPost,
 		Model:           modelName,
 		Channel:         channel,
@@ -169,8 +159,8 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 		Fail(w, message)
 		return
 	}
-	transformed := transformVideoCreatePayload(payload, request, channel, modelName)
-	if message := readVideoCreateErrorMessage(payload, transformed, channel, modelName); message != "" {
+	parsed := parseZakoVideoTask(payload)
+	if message := firstNonEmpty(parsed.Error, readProviderPayloadError(payload)); message != "" {
 		if credits > 0 {
 			refundVideoCredits(user.ID, modelName, credits, upstreamPath)
 		}
@@ -178,12 +168,11 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 		Fail(w, message)
 		return
 	}
-	parsed := parseVideoTaskPayload(transformed, modelName)
 	if parsed.UpstreamTaskID == "" && parsed.UpstreamVideoID == "" {
 		if credits > 0 {
 			refundVideoCredits(user.ID, modelName, credits, upstreamPath)
 		}
-		saveAIProxyLog(logContext, status, string(transformed), "视频接口没有返回任务 ID")
+		saveAIProxyLog(logContext, status, string(payload), "视频接口没有返回任务 ID")
 		Fail(w, "视频接口没有返回任务 ID")
 		return
 	}
@@ -207,7 +196,7 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 		Error:           parsed.Error,
 		ErrorDetail:     parsed.ErrorDetail,
 		RequestBody:     logContext.RequestBody,
-		ResponseBody:    string(transformed),
+		ResponseBody:    string(payload),
 		Credits:         credits,
 	})
 	if err != nil {
@@ -215,7 +204,7 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 		Fail(w, "AI 接口请求失败")
 		return
 	}
-	saveAIProxyLog(logContext, status, string(transformed), "")
+	saveAIProxyLog(logContext, status, string(payload), "")
 	OK(w, service.VideoTaskResponse(task))
 }
 
@@ -257,7 +246,7 @@ func serveAIVideoTask(w http.ResponseWriter, r *http.Request, id string) bool {
 	return true
 }
 
-func serveGeminiVideoTaskContent(w http.ResponseWriter, r *http.Request, id string) bool {
+func serveStoredVideoTaskContent(w http.ResponseWriter, r *http.Request, id string) bool {
 	user, ok := service.UserFromContext(r.Context())
 	if !ok {
 		return false
@@ -272,8 +261,27 @@ func serveGeminiVideoTaskContent(w http.ResponseWriter, r *http.Request, id stri
 	} else {
 		channel, err = service.SelectModelChannelForModel(task.Model, task.ChannelID, false)
 	}
+	if err != nil {
+		Fail(w, "视频任务的渠道不可用")
+		return true
+	}
+	if channel.Protocol == service.ModelChannelProtocolZako {
+		if !service.IsCompletedVideoTaskStatus(task.Status) || task.UpstreamTaskID == "" {
+			Fail(w, "视频任务尚未完成")
+			return true
+		}
+		path := "/videos/" + url.PathEscape(task.UpstreamTaskID) + "/content"
+		request, err := http.NewRequestWithContext(r.Context(), http.MethodGet, service.BuildModelChannelURL(channel, path), nil)
+		if err != nil {
+			Fail(w, "视频内容下载失败")
+			return true
+		}
+		service.SetModelChannelAuthHeader(request, channel)
+		copyAIResponse(w, request, channel, aiLogContext{StartedAt: time.Now(), Endpoint: path, Method: http.MethodGet, Model: task.Model, Channel: channel, UserID: user.ID}, nil)
+		return true
+	}
 	translatedContent := task.ParameterTranslationSnapshot != "" && task.VideoURL == "" && service.IsCompletedVideoTaskStatus(task.Status)
-	if err != nil || (!service.IsGeminiChannel(channel) && !translatedContent) {
+	if !service.IsGeminiChannel(channel) && !translatedContent {
 		return false
 	}
 	if !translatedContent && strings.TrimSpace(task.VideoURL) == "" {
@@ -339,7 +347,7 @@ func pollVideoTaskFromUpstream(ctx context.Context, task model.VideoTask) (servi
 	if strings.TrimSpace(pollID) == "" {
 		return service.VideoTaskPollUpdate{}, errors.New("视频任务缺少上游任务 ID")
 	}
-	endpoint := "/videos/" + pollID
+	endpoint := "/videos/" + url.PathEscape(pollID)
 	upstreamPath := resolveAIProxyPath(channel, task.Model, endpoint)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, resolveAIProxyURL(channel, task.Model, upstreamPath), nil)
 	if err != nil {
@@ -378,19 +386,21 @@ func pollVideoTaskFromUpstream(ctx context.Context, task model.VideoTask) (servi
 		saveAIProxyLog(logContext, status, string(payload), strings.TrimSpace(string(payload)))
 		return service.VideoTaskPollUpdate{Status: "failed", Error: message, ErrorDetail: message, ResponseBody: string(payload)}, nil
 	}
-	transformed := transformVideoStatusPayload(payload, request, channel, task.Model)
-	parsed := parseVideoTaskPayload(transformed, task.Model)
-	if service.IsArkChannel(channel) && parsed.Status == "expired" {
-		parsed.Status = "failed"
+	transformed := payload
+	parsed := parseZakoVideoTask(payload)
+	if channel.Protocol != service.ModelChannelProtocolZako {
+		transformed = transformVideoStatusPayload(payload, request, channel, task.Model)
+		parsed = parseVideoTaskPayload(transformed, task.Model)
+		if service.IsArkChannel(channel) && parsed.Status == "expired" {
+			parsed.Status = "failed"
+		}
+		if message := readVideoStatusErrorMessage(payload, transformed, channel, task.Model); message != "" {
+			parsed.Error = firstNonEmpty(parsed.Error, message)
+			parsed.Status = "failed"
+		}
 	}
 	if parsed.Status == "failed" && parsed.Error == "" {
 		parsed.Error = firstNonEmpty(parsed.ErrorDetail, "视频任务生成失败")
-	}
-	if errMessage := readVideoStatusErrorMessage(payload, transformed, channel, task.Model); errMessage != "" {
-		if parsed.Error == "" {
-			parsed.Error = errMessage
-		}
-		parsed.Status = "failed"
 	}
 	if parsed.ErrorDetail == "" && len(payload) > 0 && parsed.Error != "" {
 		parsed.ErrorDetail = string(payload)
@@ -490,6 +500,28 @@ type parsedVideoTaskPayload struct {
 	VideoURL        string
 	Error           string
 	ErrorDetail     string
+}
+
+// A reference audio URL in the response is never a generated video.
+func parseZakoVideoTask(payload []byte) parsedVideoTaskPayload {
+	var data map[string]any
+	if json.Unmarshal(payload, &data) != nil {
+		return parsedVideoTaskPayload{Status: "failed", Error: "视频任务响应无效"}
+	}
+	result := parsedVideoTaskPayload{
+		UpstreamTaskID: firstNonEmpty(readStringPath(data, "task_id"), readStringPath(data, "id")),
+		Status:         service.NormalizeVideoTaskStatus(readStringPath(data, "status")),
+		Progress:       readIntPath(data, "progress"),
+		Seconds:        readStringPath(data, "duration"),
+		Error:          firstNonEmpty(readStringPath(data, "error.message"), readStringPath(data, "error")),
+	}
+	if result.Error != "" {
+		result.Status = "failed"
+	}
+	if service.IsFailedVideoTaskStatus(result.Status) {
+		result.Error = firstNonEmpty(result.Error, readStringPath(data, "message"), "视频生成失败")
+	}
+	return result
 }
 
 func parseVideoTaskPayload(payload []byte, modelName string) parsedVideoTaskPayload {

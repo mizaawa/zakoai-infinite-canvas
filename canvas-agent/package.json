@@ -11,7 +11,7 @@
     },
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/tigerowo/infinite-canvas.git",
+        "url": "git+https://github.com/mizaawa/zakoai-infinite-canvas.git",
         "directory": "canvas-agent"
     },
     "scripts": {

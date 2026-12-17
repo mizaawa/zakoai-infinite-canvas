@@ -10,6 +10,7 @@ import (
 )
 
 const (
+	ModelChannelProtocolZako     = "zako"
 	ModelChannelProtocolOpenAI   = "openai"
 	ModelChannelProtocolGrok2API = "grok2api"
 	ModelChannelProtocolAPIMart  = "apimart"
@@ -32,7 +33,7 @@ type modelProtocolRule struct {
 }
 
 var modelProtocolRegistry map[string]modelProtocolAdapter
-var modelProtocolIDs = []string{ModelChannelProtocolOpenAI, ModelChannelProtocolGemini, ModelChannelProtocolGrok2API, ModelChannelProtocolMiniMax, ModelChannelProtocolAPIMart, ModelChannelProtocolKIE, ModelChannelProtocolMiMo, ModelChannelProtocolAutoDL, ModelChannelProtocolArk, ModelChannelProtocolTokenDance, ModelChannelProtocolUCloud}
+var modelProtocolIDs = []string{ModelChannelProtocolZako, ModelChannelProtocolOpenAI, ModelChannelProtocolGemini, ModelChannelProtocolGrok2API, ModelChannelProtocolMiniMax, ModelChannelProtocolAPIMart, ModelChannelProtocolKIE, ModelChannelProtocolMiMo, ModelChannelProtocolAutoDL, ModelChannelProtocolArk, ModelChannelProtocolTokenDance, ModelChannelProtocolUCloud}
 
 func init() {
 	compatible := modelProtocolAdapter{

@@ -1,4 +1,5 @@
 "use client";
+import { videoAudioLinks } from "@/lib/video-model-capabilities";
 import axios from "axios";
 
 import { AlertCircle, ArrowLeft, ArrowRight, BookOpen, CheckSquare, ChevronDown, ChevronUp, ClipboardPaste, CloudUpload, Copy, Download, FolderPlus, History, LoaderCircle, Music2, PanelBottom, PanelLeft, Plus, RotateCcw, SlidersHorizontal, Sparkles, Square, Trash2, Upload, VideoIcon } from "lucide-react";
@@ -168,7 +169,7 @@ export default function VideoPage() {
     const effectiveConfigRef = useRef(videoConfig);
     const workflowSubmissionRef = useRef(0);
 
-    const model = effectiveConfig.videoModel || effectiveConfig.model;
+    const model = effectiveConfig.videoModel || "";
     const happyWan = !videoConfig.videoWorkflowRef && (modelKey(model) === "happywan" || modelKey(model) === "happywan-prime") && videoChannelProtocol(videoConfig, model) === "apimart";
     const magi2 = !videoConfig.videoWorkflowRef && modelKey(model) === "magi-2" && videoChannelProtocol(videoConfig, model) === "apimart";
     const referenceLimits = happyWan ? HAPPYWAN_REFERENCE_LIMITS : magi2 ? MAGI2_REFERENCE_LIMITS : !videoConfig.videoWorkflowRef && modelKey(model) === "apimart-zoe" && channelProtocolForConfig({ ...videoConfig, model, videoModel: model }) === "apimart" ? ZOE_REFERENCE_LIMITS
@@ -605,70 +606,10 @@ export default function VideoPage() {
             if (!token) { message.error("工作流生成需要先登录"); return null; }
             return { text, model: modelValue, config: { ...configValue, videoNegativePrompt: currentNegativePrompt }, references: [...referenceItems], firstFrame: firstFrameItem, lastFrame: lastFrameItem, videoReferences: [...videoReferenceItems], audioReferences: [...audioReferenceItems], taskCount: normalizeVideoCount(taskCountValue), workflowRef };
         }
-        const klingV26 = isAPIMartKlingV26Config(configValue, modelValue);
-        const klingV3 = isKlingV3Config(configValue, modelValue);
-        const kling = klingV26 || klingV3;
-        const omni = kieKlingOmniVariant(configValue, modelValue);
-        const acceptsVideoReferences = omni === "reference-to-video" || omni === "transformation";
-        const supportsElements = omni !== "transformation";
-        if (!text && !isAutoDLConfig(configValue, modelValue)) {
-            message.error("请输入视频提示词");
-            return null;
-        }
-        if (!isAiConfigReady(configValue, modelValue)) {
-            message.warning("请先完成配置");
-            openConfigDialog(true);
-            return null;
-        }
-        if (kling && omni !== "reference-to-video" && referenceItems.length > (omni === "transformation" ? 4 : 2)) {
-            message.error(`Kling 参考图最多 ${omni === "transformation" ? 4 : 2} 张`);
-            return null;
-        }
-        if (omni === "image-to-video" && !referenceItems.length) {
-            message.error("请添加首帧图片");
-            return null;
-        }
-        if (omni === "reference-to-video" && !referenceItems.length && !videoReferenceItems.length && !configValue.videoElementList?.some((item) => item.references?.length)) {
-            message.error("请添加参考图、参考视频或角色元素");
-            return null;
-        }
-        if (omni === "transformation" && !videoReferenceItems.length) {
-            message.error("请添加需要变换的参考视频");
-            return null;
-        }
-        if (klingV26 && boolConfig(configValue.videoGenerateAudio, false)) {
-            if (configValue.videoMode !== "pro") {
-                message.error("Kling v2.6 音频生成需要 pro 模式");
-                return null;
-            }
-            if (referenceItems.length > 1) {
-                message.error("Kling v2.6 开启音频时最多 1 张参考图");
-                return null;
-            }
-        }
-        if (klingV3 && supportsElements) {
-            const elementError = validateKlingElementList(configValue.videoElementList);
-            if (elementError) {
-                message.error(elementError);
-                return null;
-            }
-        }
-        const happyWan = (modelKey(modelValue) === "happywan" || modelKey(modelValue) === "happywan-prime") && videoChannelProtocol(configValue, modelValue) === "apimart";
-        const magi2 = modelKey(modelValue) === "magi-2" && videoChannelProtocol(configValue, modelValue) === "apimart";
-        if (!happyWan && !magi2 && !(modelKey(modelValue) === "apimart-zoe" && channelProtocolForConfig({ ...configValue, model: modelValue, videoModel: modelValue }) === "apimart") && !kling && !SEEDANCE_25_FLASH.test(modelKey(modelValue)) && !isAutoDLConfig(configValue, modelValue) && !isMiniMaxH3Config(configValue, modelValue) && videoChannelProtocol(configValue, modelValue) !== "ucloud" && !isAgnesVideoV25Model(modelValue)) {
-            const limits = channelProtocolForConfig({ ...configValue, model: modelValue, videoModel: modelValue }) === "ark" && (modelKey(modelValue).includes("seedance-2-5") || modelKey(modelValue).includes("seedance2-5")) ? ARK_SEEDANCE_REFERENCE_LIMITS : SEEDANCE_REFERENCE_LIMITS;
-            const videoReferenceError = seedanceVideoReferenceError(videoReferenceItems, limits);
-            if (videoReferenceError) {
-                message.error(`${videoReferenceError}。${seedanceVideoReferenceHint}`);
-                return null;
-            }
-        }
-        const translationFields = channelTranslationModelFields(configValue, modelValue, "video");
-        const frameReferencesEnabled = !kling && (supportsVideoFrameReferences(modelValue, channelProtocolForConfig({ ...configValue, model: modelValue })) || translationFields.includes("firstFrame") || translationFields.includes("lastFrame"));
-        const normalizedConfig = buildVideoConfig({ ...configValue, videoNegativePrompt: currentNegativePrompt }, modelValue);
-        if (omni === "reference-to-video" && videoReferenceItems.length) normalizedConfig.videoGenerateAudio = "false";
-        const imageReferences = omni === "text-to-video" ? [] : omni === "reference-to-video" ? [...referenceItems] : [...referenceItems].slice(0, kling ? omni === "transformation" ? 4 : 2 : referenceItems.length);
-        return { text, model: modelValue, config: normalizedConfig, references: imageReferences, firstFrame: frameReferencesEnabled ? firstFrameItem : null, lastFrame: frameReferencesEnabled ? lastFrameItem : null, videoReferences: acceptsVideoReferences ? [...videoReferenceItems].slice(0, 1) : kling ? [] : [...videoReferenceItems], audioReferences: kling ? [] : [...audioReferenceItems], taskCount: normalizeVideoCount(taskCountValue) };
+        if (!text) { message.error("请输入视频提示词"); return null; }
+        if (!modelValue || !isAiConfigReady(configValue, modelValue)) { openConfigDialog(true); return null; }
+        if (!audioReferenceItems.length) { message.error("请填写参考音频直链"); return null; }
+        return { text, model: modelValue, config: buildVideoConfig(configValue, modelValue), references: [], firstFrame: null, lastFrame: null, videoReferences: [], audioReferences: [...audioReferenceItems], taskCount: normalizeVideoCount(taskCountValue) };
     };
 
     const submitGenerationSnapshot = async (snapshot: { text: string; model: string; config: AiConfig; references: ReferenceImage[]; firstFrame?: ReferenceImage | null; lastFrame?: ReferenceImage | null; videoReferences: ReferenceVideo[]; audioReferences: ReferenceAudio[]; taskCount: number; workflowRef?: WorkflowRef | null }, sourceDraftTaskId?: string) => {
@@ -1307,6 +1248,7 @@ export default function VideoPage() {
                             lastFrame={lastFrame}
                             videoReferences={videoReferences}
                             audioReferences={audioReferences}
+                            onAudioLinksChange={setAudioReferences}
                             config={videoConfig}
                             model={model}
                             canGenerate={canGenerate}
@@ -1404,6 +1346,7 @@ export default function VideoPage() {
                             lastFrame={lastFrame}
                             videoReferences={videoReferences}
                             audioReferences={audioReferences}
+                            onAudioLinksChange={setAudioReferences}
                             config={videoConfig}
                             model={model}
                             canGenerate={canGenerate}
@@ -1501,6 +1444,7 @@ function WorkbenchPanel({
     lastFrame,
     videoReferences,
     audioReferences,
+    onAudioLinksChange,
     config,
     model,
     canGenerate,
@@ -1543,6 +1487,7 @@ function WorkbenchPanel({
     lastFrame: ReferenceImage | null;
     videoReferences: ReferenceVideo[];
     audioReferences: ReferenceAudio[];
+    onAudioLinksChange: (items: ReferenceAudio[]) => void;
     config: AiConfig;
     model: string;
     canGenerate: boolean;
@@ -1576,6 +1521,15 @@ function WorkbenchPanel({
     bottomSettingsCollapsed?: boolean;
     setBottomSettingsCollapsed?: (value: boolean) => void;
 }) {
+    const zako = !config.videoWorkflowRef;
+    const [linkDraft, setLinkDraft] = useState<string | null>(null);
+    const links = audioReferences.map((item) => item.url).join("\n");
+    const audioInput = (
+        <Input.TextArea aria-label="参考音频直链" value={linkDraft ?? links} autoSize={{ minRows: 1, maxRows: 4 }}
+            placeholder="参考音频（必填）· 每行一个可公开访问的 HTTP(S) 直链"
+            onChange={(event) => { setLinkDraft(event.target.value); onAudioLinksChange(videoAudioLinks(event.target.value)); }}
+            onBlur={() => setLinkDraft(null)} />
+    );
     const rawTranslationFields = useTranslationModelFields(config, model, "video");
     const translationFields = config.videoWorkflowRef ? [] : rawTranslationFields;
     const frameReferencesEnabled = Boolean(config.videoWorkflowRef) || supportsVideoFrameReferences(model, channelProtocolForConfig({ ...config, model })) || translationFields.includes("firstFrame") || translationFields.includes("lastFrame");
@@ -1585,8 +1539,8 @@ function WorkbenchPanel({
         || (channelProtocolForConfig({ ...config, model, videoModel: model }) === "ark" && (modelKey(model).includes("seedance-2-5") || modelKey(model).includes("seedance2-5")))) ? ARK_SEEDANCE_REFERENCE_LIMITS : SEEDANCE_REFERENCE_LIMITS;
     const autodl = !config.videoWorkflowRef && isAutoDLConfig(config, model);
     const { data: autodlWorkflow } = useAutoDLWorkflow(config, model);
-    const cogVideoX3 = !config.videoWorkflowRef && isCogVideoX3Model(model);
-    const audioGenerationEnabled = supportsVideoAudioGeneration(model) || translationFields.includes("generateAudio");
+    const cogVideoX3 = !zako && isCogVideoX3Model(model);
+    const audioGenerationEnabled = !zako && (supportsVideoAudioGeneration(model) || translationFields.includes("generateAudio"));
     const generateAudio = boolConfig(config.videoGenerateAudio, false);
     const klingBottomConfig = config.videoWorkflowRef ? null : resolveKlingWorkbenchConfig(config, model);
     const klingBottomVariant = klingBottomConfig?.variant || "";
@@ -1624,7 +1578,7 @@ function WorkbenchPanel({
                             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                                 <Button title="清空输入" icon={<Trash2 className="size-4" />} onClick={onClearPrompt} />
                                 <Button title="提示词库" icon={<BookOpen className="size-4" />} onClick={() => onOpenPromptLibrary("prompt")} />
-                                <Button title="我的素材" icon={<FolderPlus className="size-4" />} onClick={() => onOpenAssetPicker()} />
+                                {!zako && <Button title="我的素材" icon={<FolderPlus className="size-4" />} onClick={() => onOpenAssetPicker()} />}
                                 <Button title="参数配置" className={`lg:hidden ${!bottomSettingsCollapsed ? "!border-sky-500/30 !bg-sky-500/10 !text-sky-500" : ""}`} icon={<SlidersHorizontal className="size-4" />} onClick={() => setBottomSettingsCollapsed?.(!bottomSettingsCollapsed)} />
                                 <Button title="切换到侧边工作台" icon={<PanelLeft className="size-4" />} onClick={() => onLayoutChange("side")} />
                                 <Button type="primary" className="h-9 rounded-xl px-4 font-medium lg:!hidden" icon={<Sparkles className="size-4" />} disabled={!canGenerate} onClick={onGenerate}>
@@ -1632,6 +1586,7 @@ function WorkbenchPanel({
                                 </Button>
                             </div>
                         </div>
+                        {zako && audioInput}
                         {klingBottom && klingBottomProvider !== "kie" ? (
                             <Input.TextArea
                                 value={negativePrompt}
@@ -1652,18 +1607,18 @@ function WorkbenchPanel({
                                 <>
                                     <QuickSelect label="清晰度" value={normalizeVideoResolutionValue(config.vquality)} options={isSeedanceVideoConfig(config) ? videoResolutionOptions.slice(0, 3) : videoResolutionOptions} onChange={(value) => { updateConfig("vquality", value); updateConfig("size", videoSizeForResolution(value, config.size)); }} />
                                     <QuickSelect label="尺寸" value={videoSizeForResolution(config.vquality, config.size)} options={videoSizeOptions(config.vquality)} onChange={(value) => updateConfig("size", value)} />
-                                    {cogVideoX3 ? <QuickSelect label="秒数" value={normalizeCogVideoX3Duration(config.videoSeconds)} options={cogVideoX3DurationOptions} onChange={(value) => updateConfig("videoSeconds", value)} /> : <QuickNumber label="秒数" value={config.videoSeconds ?? ""} min={-1} onChange={(value) => updateConfig("videoSeconds", value)} clampOnChange={false} normalizeOnBlur={autodl ? (value) => normalizeAutoDLDuration(value, autodlWorkflow) : normalizeVideoSeconds} />}
+                                    {cogVideoX3 ? <QuickSelect label="秒数" value={normalizeCogVideoX3Duration(config.videoSeconds)} options={cogVideoX3DurationOptions} onChange={(value) => updateConfig("videoSeconds", value)} /> : <QuickNumber label="秒数" value={config.videoSeconds ?? ""} min={1} onChange={(value) => updateConfig("videoSeconds", value)} clampOnChange={false} normalizeOnBlur={autodl ? (value) => normalizeAutoDLDuration(value, autodlWorkflow) : normalizeVideoSeconds} />}
                                     {audioGenerationEnabled ? <QuickSwitch label="生成音频" checked={generateAudio} onChange={(checked) => updateConfig("videoGenerateAudio", String(checked))} /> : null}
                                     {motionControl ? <QuickSelect label="角色朝向参考" value={normalizeCharacterOrientation(config.videoCharacterOrientation)} options={characterOrientationOptions} onChange={(value) => updateConfig("videoCharacterOrientation", value)} /> : null}
                                 </>
                             )}
                             <QuickNumber label="任务" value={String(taskCount)} min={1} max={6} onChange={(value) => onTaskCountChange(normalizeVideoCount(value))} />
-                            <ReferenceQuickActions imageCount={references.length} videoCount={videoReferences.length} audioCount={audioReferences.length} onPasteReferences={onPasteReferences} onUploadReferences={onUploadReferences} />
+                            {!zako && <ReferenceQuickActions imageCount={references.length} videoCount={videoReferences.length} audioCount={audioReferences.length} onPasteReferences={onPasteReferences} onUploadReferences={onUploadReferences} />}
                             <Button type="primary" className="hidden h-11 min-w-28 items-center justify-center gap-1.5 rounded-xl lg:flex" icon={<Sparkles className="size-4" />} disabled={!canGenerate} onClick={onGenerate}>
                                 {pendingCount ? `${pendingCount} 生成中` : "开始创作"}
                             </Button>
                         </div>
-                        {firstFrame || lastFrame || references.length || videoReferences.length || audioReferences.length ? (
+                        {!zako && (firstFrame || lastFrame || references.length || videoReferences.length || audioReferences.length) ? (
                             <div className="grid gap-2">
                                 {firstFrame || lastFrame ? <FrameReferenceStrip firstFrame={firstFrame} lastFrame={lastFrame} compact onUploadFrame={onUploadFrame} onRemoveFrame={onRemoveFrame} /> : null}
                                 {references.length ? <ReferenceImageStrip references={references} compact onRemoveReference={onRemoveReference} onMoveReference={onMoveReference} /> : null}
@@ -1689,11 +1644,12 @@ function WorkbenchPanel({
                             <Button size="small" icon={<ClipboardPaste className="size-3.5" />} onClick={onPastePrompt}>读取剪贴板</Button>
                             <Button size="small" icon={<Trash2 className="size-3.5" />} onClick={onClearPrompt}>清空</Button>
                             <Button size="small" icon={<BookOpen className="size-3.5" />} onClick={() => onOpenPromptLibrary("prompt")}>提示词库</Button>
-                            <Button size="small" icon={<FolderPlus className="size-3.5" />} onClick={() => onOpenAssetPicker()}>我的素材</Button>
+                            {!zako && <Button size="small" icon={<FolderPlus className="size-3.5" />} onClick={() => onOpenAssetPicker()}>我的素材</Button>}
                         </div>
                         <Input.TextArea value={prompt} onChange={(event) => onPromptChange(event.target.value)} rows={6} placeholder="描述镜头运动、主体动作、场景氛围和画面风格" />
                     </div>
                 </WorkbenchSection>
+                {zako ? <WorkbenchSection title="参考音频">{audioInput}</WorkbenchSection> : <>
                 {frameReferencesEnabled ? (
                     <WorkbenchSection title="首尾帧" count={[firstFrame, lastFrame].filter(Boolean).length}>
                         <FrameReferenceStrip firstFrame={firstFrame} lastFrame={lastFrame} onPasteFrame={onPasteFrame} onUploadFrame={onUploadFrame} onOpenAssetPicker={onOpenAssetPicker} onOpenPromptLibrary={onOpenPromptLibrary} onRemoveFrame={onRemoveFrame} />
@@ -1730,6 +1686,7 @@ function WorkbenchPanel({
                         <ReferenceAudioStrip references={audioReferences} maxCount={referenceLimits.audios} onRemoveReference={onRemoveAudioReference} onMoveReference={onMoveAudioReference} />
                     </div>
                 </WorkbenchSection>
+                </>}
                 {motionControl ? <CharacterOrientationSetting value={config.videoCharacterOrientation} onChange={(value) => updateConfig("videoCharacterOrientation", value)} /> : null}
                 <GenerationSettings config={config} model={model} updateConfig={updateConfig} openConfigDialog={openConfigDialog} />
                 <WorkbenchSection title="任务数量">
@@ -3061,35 +3018,7 @@ function buildLog({ prompt, model, config, references, firstFrame, lastFrame, vi
 function buildVideoConfig(config: AiConfig, model: string): AiConfig {
     const videoChannelId = resolveVideoChannelId(config, model, config.videoChannelId, config.activeChannelId);
     config = { ...config, videoChannelId: videoChannelId || config.videoChannelId, activeChannelId: videoChannelId || config.activeChannelId };
-    if (isAutoDLConfig(config, model)) return { ...config, model, videoModel: model, activeChannelId: config.videoChannelId || config.activeChannelId };
-    const seedance = isSeedanceVideoConfig({ ...config, model });
-    const cogVideoX3 = isCogVideoX3Model(model);
-    const klingV26 = isAPIMartKlingV26Config(config, model);
-    const apimartKlingV3 = isAPIMartKlingV3Config(config, model);
-    const kieKlingV3 = isKIEKlingV3Config(config, model);
-    const kieKlingOmni = kieKlingOmniVariant(config, model);
-    const klingV3 = apimartKlingV3 || kieKlingV3;
-    const kling = klingV26 || klingV3;
-    const videoMode = klingV3 && config.videoMode === "4k" ? "4k" : config.videoMode === "pro" ? "pro" : "std";
-    return {
-        ...config,
-        model,
-        videoModel: model,
-        videoChannelId,
-        activeChannelId: videoChannelId,
-        size: kling ? normalizeKlingV26Ratio(config.size) : seedance ? normalizeSeedanceRatio(config.size) : normalizeVideoSize(config.size),
-        videoSeconds: cogVideoX3 ? normalizeCogVideoX3Duration(config.videoSeconds) : klingV3 ? normalizeKlingV3Seconds(config.videoSeconds) : klingV26 ? normalizeKlingV26Seconds(config.videoSeconds) : normalizeVideoSeconds(config.videoSeconds),
-        videoMode: config.videoMode === "draft" && !SEEDANCE_25_FLASH.test(modelKey(model)) && (modelKey(model) === "apimart-zoe" || modelKey(model).includes("seedance-2-5") || modelKey(model).includes("seedance2-5") || modelKey(model).includes("sd2-5")) ? "draft" : videoMode,
-        videoNegativePrompt: kieKlingV3 ? "" : config.videoNegativePrompt || "",
-        videoMultiShot: klingV3 && kieKlingOmni !== "transformation" ? String(boolConfig(config.videoMultiShot, false)) : "false",
-        videoShotType: apimartKlingV3 || kieKlingOmni === "text-to-video" || kieKlingOmni === "image-to-video" ? normalizeKlingShotType(config.videoShotType) : "intelligence",
-        videoMultiPrompt: klingV3 ? normalizeKlingMultiPrompts(config.videoMultiPrompt) : defaultKlingMultiPrompts(),
-        videoElementList: klingV3 && kieKlingOmni !== "transformation" ? normalizeKlingElementList(config.videoElementList) : defaultKlingElementList(),
-        vquality: normalizeResolution(config.vquality),
-        videoGenerateAudio: String(boolConfig(config.videoGenerateAudio, false) && (!klingV26 || videoMode === "pro")),
-        videoWatermark: String(boolConfig(config.videoWatermark, false)),
-        videoCharacterOrientation: normalizeCharacterOrientation(config.videoCharacterOrientation),
-    };
+    return { ...config, model, videoModel: model, videoMode: "std" };
 }
 
 function videoTaskChannelId(task?: VideoResponse | null) {
