@@ -564,7 +564,7 @@ export function normalizeLocalChannels(config: Partial<AiConfig>): LocalModelCha
         } : {}),
     }));
     if (!normalized.length) {
-        normalized.push({ id: "local-default", protocol: "zako", name: "杂鱼 API", baseUrl: config.baseUrl || defaultConfig.baseUrl, apiKey: config.apiKey || "", models: Array.isArray(config.models) ? config.models.filter(Boolean) : [] });
+        normalized.push({ id: "local-default", protocol: "zako", name: "ZaKoAPI", baseUrl: config.baseUrl || defaultConfig.baseUrl, apiKey: config.apiKey || "", models: Array.isArray(config.models) ? config.models.filter(Boolean) : [] });
     }
     return normalized;
 }

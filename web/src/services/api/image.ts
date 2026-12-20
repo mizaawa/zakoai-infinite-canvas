@@ -334,7 +334,7 @@ function withSystemMessage(config: AiConfig, messages: ChatCompletionMessage[]) 
 }
 
 async function imageRequest(config: AiConfig, prompt: string, references: ReferenceImage[]) {
-    if (channelProtocolForConfig(config) !== "zako") throw new ImageRequestError("请先选择杂鱼 API 图片渠道");
+    if (channelProtocolForConfig(config) !== "zako") throw new ImageRequestError("请先选择 ZaKoAPI 图片渠道");
     if (!config.model.trim() || !prompt.trim()) throw new ImageRequestError("请选择图片模型并填写提示词");
     const quality = normalizeQuality(config.quality);
     const images = references.length ? await Promise.all(references.map(async (image) => ({ image_url: await imageToDataUrl(image) }))) : undefined;

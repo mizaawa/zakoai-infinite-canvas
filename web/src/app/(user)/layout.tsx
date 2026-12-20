@@ -3,7 +3,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
-import { AnnouncementBanner } from "@/components/layout/announcement-banner";
 import { AppConfigModal } from "@/components/layout/app-config-modal";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { fetchUserConfig } from "@/services/api/user-config";
@@ -54,7 +53,6 @@ export default function UserLayout({ children }: { children: ReactNode }) {
 
     return (
         <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-            {!isCanvasEditor && <AnnouncementBanner />}
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
                 {!isCanvasEditor && <AppSidebar />}
                 <div className="min-h-0 min-w-0 flex-1 overflow-hidden">{isProtectedPage && (!isReady || !user) ? null : children}</div>

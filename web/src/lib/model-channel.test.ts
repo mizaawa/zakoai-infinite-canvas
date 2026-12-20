@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { directAIProviderForProtocol, modelChannelApiKeyUrls, modelChannelDefaultBaseUrls, modelChannelProtocolOptions } from "./model-channel";
+import { directAIProviderForProtocol, modelChannelApiKeyUrls, modelChannelDefaultBaseUrls, modelChannelProtocolOptions, presetChannelCards } from "./model-channel";
 
-test("image and video generation use only Zako, separate from workflows", () => {
+test("image and video generation use only ZaKoAPI, separate from workflows", () => {
     assert.deepEqual(modelChannelProtocolOptions, [
-        { label: "杂鱼 API", value: "zako" },
+        { label: "ZaKoAPI", value: "zako" },
         { label: "RunningHub", value: "runninghub" },
         { label: "ComfyUI", value: "comfyui" },
     ]);
     assert.equal(modelChannelDefaultBaseUrls.zako, "https://st.zakoapi.ai");
-    assert.equal(modelChannelApiKeyUrls.zako, modelChannelDefaultBaseUrls.zako);
+    assert.deepEqual(modelChannelApiKeyUrls, { zako: "https://zakoapi.ai" });
+    assert.deepEqual(presetChannelCards.flatMap((card) => card.apiKeyUrl ?? []), [modelChannelApiKeyUrls.zako]);
     assert.equal(directAIProviderForProtocol("zako"), null);
 });
 

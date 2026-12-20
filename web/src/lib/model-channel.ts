@@ -1,6 +1,7 @@
+export const zakoWebsiteUrl = "https://zakoapi.ai";
 export const zakoBaseUrl = "https://st.zakoapi.ai";
 export const modelChannelProtocols = [
-    { value: "zako", label: "杂鱼 API", baseUrl: zakoBaseUrl },
+    { value: "zako", label: "ZaKoAPI", baseUrl: zakoBaseUrl },
     { value: "runninghub", label: "RunningHub", baseUrl: "https://www.runninghub.cn" },
     { value: "comfyui", label: "ComfyUI", baseUrl: "" },
 ] as const;
@@ -11,7 +12,7 @@ export type ModelChannelProtocol = (typeof modelChannelProtocols)[number]["value
     | "openai" | "gemini" | "grok2api" | "minimax" | "ucloud" | "88api" | "mimo";
 export const modelChannelProtocolOptions = modelChannelProtocols.map(({ value, label }) => ({ label, value }));
 export const modelChannelDefaultBaseUrls = Object.fromEntries(modelChannelProtocols.map(({ value, baseUrl }) => [value, baseUrl]));
-export const modelChannelApiKeyUrls: Partial<Record<ModelChannelProtocol, string>> = { zako: zakoBaseUrl };
+export const modelChannelApiKeyUrls: Partial<Record<ModelChannelProtocol, string>> = { zako: zakoWebsiteUrl };
 
 export const miniMaxImageModels: readonly string[] = ["MiniMax-H3-Image", "MiniMax-H3-Image-Highspeed"];
 
@@ -55,7 +56,7 @@ export type PresetChannelCard = {
 };
 
 export const presetChannelCards: PresetChannelCard[] = [
-    { id: "zako", name: "杂鱼 API", protocol: "zako", baseUrl: zakoBaseUrl, apiKeyUrl: zakoBaseUrl, category: "general" },
+    { id: "zako", name: "ZaKoAPI", protocol: "zako", baseUrl: zakoBaseUrl, apiKeyUrl: zakoWebsiteUrl, category: "general" },
     { id: "runninghub", name: "RunningHub", protocol: "runninghub", baseUrl: "https://www.runninghub.cn", category: "workflow" },
     { id: "comfyui", name: "ComfyUI", protocol: "comfyui", baseUrl: "", category: "workflow" },
 ];

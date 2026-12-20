@@ -100,7 +100,7 @@ func proxyAIVideoTaskRequest(w http.ResponseWriter, r *http.Request) {
 		credits *= float64(readAIRequestCount(body, contentType, true))
 	}
 	if channel.Protocol != service.ModelChannelProtocolZako {
-		Fail(w, "请使用杂鱼 API 视频渠道")
+		Fail(w, "请使用 ZaKoAPI 视频渠道")
 		return
 	}
 	body, err = service.ZakoVideoBody(body)

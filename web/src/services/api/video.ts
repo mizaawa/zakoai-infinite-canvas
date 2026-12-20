@@ -70,10 +70,10 @@ export async function createVideoGenerationTask(config: AiConfig, prompt: string
     const systemPrompt = (config.systemPrompts.video || config.systemPrompt).trim();
     const createOptions = normalizeVideoTaskCreateOptions(options);
     const input = normalizeVideoReferenceInput(references);
-    if (channelProtocolForConfig(config) !== "zako") throw new VideoRequestError("请先选择杂鱼 API 视频渠道");
+    if (channelProtocolForConfig(config) !== "zako") throw new VideoRequestError("请先选择 ZaKoAPI 视频渠道");
     if (!model.trim() || !prompt.trim()) throw new VideoRequestError("请选择视频模型并填写提示词");
     if (input.references.length || input.firstFrame || input.lastFrame || input.videoReferences.length || createOptions.draftTaskId) {
-        throw new VideoRequestError("杂鱼 API 视频仅支持提示词与参考音频，请移除图片、视频或草稿引用");
+        throw new VideoRequestError("ZaKoAPI 视频仅支持提示词与参考音频，请移除图片、视频或草稿引用");
     }
     if (!input.audioReferences.length) throw new VideoRequestError("请添加至少一个可直接访问的参考音频链接");
     const urls = await Promise.all(input.audioReferences.map(async (item) => {

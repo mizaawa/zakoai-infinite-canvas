@@ -323,7 +323,7 @@ export function AppConfigModal() {
 
     const addLocalChannel = () => {
         const id = "local-" + Date.now();
-        updateLocalChannels([...normalizeLocalChannels(config), { id, protocol: "zako", name: "杂鱼 API", baseUrl: modelChannelDefaultBaseUrls.zako, apiKey: "", models: [] }]);
+        updateLocalChannels([...normalizeLocalChannels(config), { id, protocol: "zako", name: "ZaKoAPI", baseUrl: modelChannelDefaultBaseUrls.zako, apiKey: "", models: [] }]);
         setActiveChannelId(id);
     };
 

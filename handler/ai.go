@@ -175,7 +175,7 @@ func proxyAIRequest(w http.ResponseWriter, r *http.Request, path string) {
 	}
 	image := path == "/images/generations" || path == "/images/edits"
 	if image && channel.Protocol != service.ModelChannelProtocolZako {
-		Fail(w, "请使用杂鱼 API 图片渠道")
+		Fail(w, "请使用 ZaKoAPI 图片渠道")
 		return
 	}
 	if !image && serveParameterTranslation(w, r, body, path, channel, user, credits, startedAt) {
